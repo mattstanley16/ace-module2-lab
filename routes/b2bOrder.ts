@@ -13,10 +13,59 @@ import { challenges } from '../data/datacache'
 import * as security from '../lib/insecurity'
 import * as utils from '../lib/utils'
 
+function isSafeOrderLinesData (data: string): boolean {
+  if (/[.[\]'"\\`]/.test(data)) {
+    return false
+  }
+
+  const dangerousKeywords = [
+    'constructor',
+    'prototype',
+    '__proto__',
+    'process',
+    'require',
+    'global',
+    'function',
+    'module',
+    'exec',
+    'spawn',
+    'eval',
+    'import',
+    'source',
+    'tostring',
+    'valueof',
+    'call',
+    'apply',
+    'bind',
+    'arguments',
+    'callee',
+    'caller',
+    'object',
+    'array',
+    'string',
+    'number',
+    'boolean',
+    'regexp'
+  ]
+
+  const normalized = data.toLowerCase()
+  for (const keyword of dangerousKeywords) {
+    if (normalized.includes(keyword)) {
+      return false
+    }
+  }
+
+  return true
+}
+
 export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
+      if (typeof orderLinesData !== 'string' || !isSafeOrderLinesData(orderLinesData)) {
+        res.status(400).json({ error: 'Invalid input' })
+        return
+      }
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
